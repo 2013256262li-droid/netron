@@ -5202,13 +5202,21 @@ view.FindSidebar = class extends view.Control {
 
     _updateTypeFilter() {
         if (this._typeFilterSelect) {
+            const sortedTypes = Array.from(this._nodeTypes.keys()).sort();
+            const originalCollapsedCount = this._state.collapsedTypes.length;
+            this._state.collapsedTypes = this._state.collapsedTypes.filter((type) => sortedTypes.includes(type));
+            if (this._state.typeFilter && !sortedTypes.includes(this._state.typeFilter)) {
+                this._state.typeFilter = '';
+            }
+            if (this._state.collapsedTypes.length !== originalCollapsedCount || (this._state.typeFilter === '' && this._typeFilterSelect.value !== '')) {
+                this.emit('state-changed', this._state);
+            }
             const currentValue = this._typeFilterSelect.value;
             this._typeFilterSelect.innerHTML = '';
             const defaultOption = this._host.document.createElement('option');
             defaultOption.value = '';
             defaultOption.textContent = 'All Types';
             this._typeFilterSelect.appendChild(defaultOption);
-            const sortedTypes = Array.from(this._nodeTypes.keys()).sort();
             for (const typeName of sortedTypes) {
                 const typeInfo = this._nodeTypes.get(typeName);
                 const option = this._host.document.createElement('option');
@@ -5220,6 +5228,8 @@ view.FindSidebar = class extends view.Control {
                 this._typeFilterSelect.value = currentValue;
             } else if (this._state.typeFilter && sortedTypes.includes(this._state.typeFilter)) {
                 this._typeFilterSelect.value = this._state.typeFilter;
+            } else {
+                this._typeFilterSelect.value = '';
             }
         }
     }
@@ -5289,32 +5299,42 @@ view.FindSidebar = class extends view.Control {
         actionsContainer.appendChild(expandAllButton);
         this._search.appendChild(actionsContainer);
         this._content.addEventListener('click', (e) => {
-            if (this._table.has(e.target)) {
-                this.emit('select', this._table.get(e.target));
+            const li = e.target.closest('li');
+            if (li && this._table.has(li)) {
+                this.emit('select', this._table.get(li));
             }
         });
         this._content.addEventListener('dblclick', (e) => {
-            if (this._table.has(e.target)) {
-                this.emit('activate', this._table.get(e.target));
+            const li = e.target.closest('li');
+            if (li && this._table.has(li)) {
+                this.emit('activate', this._table.get(li));
             }
         });
         this._content.addEventListener('pointerover', (e) => {
-            for (const element of this._focused) {
-                this._blur(element);
+            const li = e.target.closest('li');
+            if (li && this._table.has(li)) {
+                for (const element of this._focused) {
+                    this._blur(element);
+                }
+                this._focus(li);
             }
-            this._focus(e.target);
         });
     }
 
     _collapseAll() {
-        const sortedTypes = Array.from(this._nodeTypes.keys()).sort();
-        this._state.collapsedTypes = [...sortedTypes];
+        const sortedTypes = Array.from(this._typeGroups.keys()).sort();
+        for (const typeName of sortedTypes) {
+            if (!this._state.collapsedTypes.includes(typeName)) {
+                this._state.collapsedTypes.push(typeName);
+            }
+        }
         this.emit('state-changed', this._state);
         this._update();
     }
 
     _expandAll() {
-        this._state.collapsedTypes = [];
+        const visibleTypes = Array.from(this._typeGroups.keys());
+        this._state.collapsedTypes = this._state.collapsedTypes.filter((type) => !visibleTypes.includes(type));
         this.emit('state-changed', this._state);
         this._update();
     }
