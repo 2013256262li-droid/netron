@@ -5179,19 +5179,20 @@ view.FindSidebar = class extends view.Control {
         const hasResults = this._table.size > 0 || this._typeGroups.size > 0;
         const hasQuery = this._terms.length > 0;
         const hasTypeFilter = this._state.typeFilter && this._state.typeFilter !== '';
+        const hasModelNodes = this._nodeTypes.size > 0;
         if (!hasResults) {
             const document = this._host.document;
             const emptyElement = document.createElement('li');
             emptyElement.className = 'sidebar-find-empty';
             let message = '';
-            if (hasQuery || hasTypeFilter) {
-                message = 'No results found';
-                if (hasQuery) {
-                    message += ` for "${this._state.query}"`;
-                }
-                if (hasTypeFilter) {
-                    message += ` in [${this._state.typeFilter}]`;
-                }
+            if (!hasModelNodes) {
+                message = 'No nodes in model';
+            } else if (hasQuery && hasTypeFilter) {
+                message = `No results found for "${this._state.query}" in ${this._state.typeFilter}`;
+            } else if (hasQuery) {
+                message = `No results found for "${this._state.query}"`;
+            } else if (hasTypeFilter) {
+                message = `No nodes of type ${this._state.typeFilter}`;
             } else {
                 message = 'Start typing to search nodes';
             }
