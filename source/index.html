@@ -258,6 +258,92 @@ button { font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI"
 .sidebar-find-content li { color: #666; font-size: 13px; height: 22px; line-height: 22px; padding: 0 12px 0 12px; outline: 0; white-space: nowrap; border-radius: 3px; user-select: none; -webkit-user-select: none; -moz-user-select: none; }
 .sidebar-find-content li:hover { background: #e5e5e5; color: #000; }
 .sidebar-find-content-icon { stroke: #555; fill: #555; float: left; width: 16px; height: 16px; padding: 3px; }
+.sidebar-find-type-filter {
+    background: #f5f5f5;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 4px 24px 4px 8px;
+    margin-left: 8px;
+    font-size: 12px;
+    color: #333;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, #666 50%), linear-gradient(135deg, #666 50%, transparent 50%);
+    background-position: calc(100% - 12px) calc(50% - 2px), calc(100% - 7px) calc(50% - 2px);
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    min-width: 100px;
+}
+.sidebar-find-type-filter:hover {
+    background: #fff;
+    border-color: #bbb;
+}
+.sidebar-find-type-filter:focus {
+    outline: none;
+    border-color: #666;
+}
+.sidebar-find-group-header {
+    display: flex;
+    align-items: center;
+    padding: 6px 8px;
+    margin: 4px 0;
+    background: #f0f0f0;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 600;
+    color: #333;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.sidebar-find-group-header:hover {
+    background: #e5e5e5;
+}
+.sidebar-find-group-expander {
+    font-family: 'SFMono-Regular', Consolas, monospace;
+    font-size: 14px;
+    color: #666;
+    margin-right: 6px;
+    width: 14px;
+    text-align: center;
+}
+.sidebar-find-group-label {
+    flex: 1;
+}
+.sidebar-find-group-count {
+    color: #888;
+    font-size: 11px;
+    margin-left: 6px;
+}
+.sidebar-find-actions {
+    display: flex;
+    gap: 4px;
+    margin-left: 8px;
+}
+.sidebar-find-action-button {
+    background: #f5f5f5;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 11px;
+    color: #666;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.sidebar-find-action-button:hover {
+    background: #fff;
+    border-color: #bbb;
+    color: #333;
+}
+.sidebar-find-empty {
+    text-align: center;
+    color: #888;
+    font-style: italic;
+    padding: 20px;
+    user-select: none;
+    -webkit-user-select: none;
+}
 .sidebar-documentation { flex-grow: 1; padding: 0px 20px 20px 20px; overflow-y: auto; font-size: 13px; line-height: 1.5; margin: 0; }
 .sidebar-documentation h1 { font-weight: bold; font-size: 13px; line-height: 1.25; border-bottom: 1px solid #e8e8e8; padding-bottom: 0.3em; margin-top: 0; margin-bottom: 16px; }
 .sidebar-documentation h2 { font-weight: bold; font-size: 13px; line-height: 1.25; margin-top: 20px; margin-bottom: 16px; text-transform: uppercase; border: 0; }
@@ -296,6 +382,42 @@ button { font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI"
     .sidebar-find-content li { color: #aaaaaa; }
     .sidebar-find-content li:hover { background: #383838; color: #dfdfdf; }
     .sidebar-find-content-icon { stroke: #888888; fill: #888888; }
+    .sidebar-find-type-filter {
+        background: #424242;
+        border: 1px solid #555;
+        color: #dfdfdf;
+        background-image: linear-gradient(45deg, transparent 50%, #aaa 50%), linear-gradient(135deg, #aaa 50%, transparent 50%);
+    }
+    .sidebar-find-type-filter:hover {
+        background: #555;
+        border-color: #666;
+    }
+    .sidebar-find-group-header {
+        background: #424242;
+        color: #dfdfdf;
+    }
+    .sidebar-find-group-header:hover {
+        background: #505050;
+    }
+    .sidebar-find-group-expander {
+        color: #aaa;
+    }
+    .sidebar-find-group-count {
+        color: #888;
+    }
+    .sidebar-find-action-button {
+        background: #424242;
+        border: 1px solid #555;
+        color: #aaa;
+    }
+    .sidebar-find-action-button:hover {
+        background: #555;
+        border-color: #666;
+        color: #dfdfdf;
+    }
+    .sidebar-find-empty {
+        color: #666;
+    }
     .sidebar-item-value-expander { color: #888; }
     .sidebar-item-value-expander:hover { color: #e5e5e5; }
     .sidebar-item-value-button { color: #888; }
