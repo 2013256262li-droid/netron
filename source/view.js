@@ -4843,17 +4843,25 @@ view.FindSidebar = class extends view.Control {
         super(context);
         this._target = graph;
         this._signature = signature;
-        this._state = state || {
+        this._state = {
             query: '',
             node: true,
             connection: true,
-            weight: true
+            weight: true,
+            typeFilter: '',
+            collapsedTypes: [],
+            ...state
         };
+        if (!Array.isArray(this._state.collapsedTypes)) {
+            this._state.collapsedTypes = [];
+        }
         this._toggles = {
             node: { hide: 'Hide Nodes', show: 'Show Nodes' },
             connection: { hide: 'Hide Connections', show: 'Show Connections' },
             weight: { hide: 'Hide Weights', show: 'Show Weights' }
         };
+        this._nodeTypes = new Map();
+        this._typeGroups = new Map();
     }
 
     get identifier() {
@@ -4886,6 +4894,9 @@ view.FindSidebar = class extends view.Control {
         this._table.clear();
         this._content.replaceChildren();
         this._edges.clear();
+        this._nodeTypes.clear();
+        this._typeGroups.clear();
+        this._groupElements = new Map();
         for (const value of Object.values(this._toggles)) {
             delete value.template;
         }
@@ -4897,6 +4908,40 @@ view.FindSidebar = class extends view.Control {
         } else {
             this._exact = false;
             this._terms = this._state.query.trim().toLowerCase().split(' ').map((term) => term.trim()).filter((term) => term.length > 0);
+        }
+        if (!Array.isArray(this._state.collapsedTypes)) {
+            this._state.collapsedTypes = [];
+        }
+    }
+
+    _isTypeCollapsed(typeName) {
+        return this._state.collapsedTypes.includes(typeName);
+    }
+
+    _toggleTypeCollapse(typeName) {
+        const index = this._state.collapsedTypes.indexOf(typeName);
+        if (index > -1) {
+            this._state.collapsedTypes.splice(index, 1);
+        } else {
+            this._state.collapsedTypes.push(typeName);
+        }
+        this.emit('state-changed', this._state);
+    }
+
+    _collectNodeTypes() {
+        this._nodeTypes.clear();
+        if (this._target && this._target.nodes) {
+            for (const node of this._target.nodes) {
+                if (node.type && node.type.name) {
+                    const typeName = node.type.name;
+                    if (!this._nodeTypes.has(typeName)) {
+                        this._nodeTypes.set(typeName, { count: 0, nodes: [] });
+                    }
+                    const typeInfo = this._nodeTypes.get(typeName);
+                    typeInfo.count++;
+                    typeInfo.nodes.push(node);
+                }
+            }
         }
     }
 
@@ -4970,8 +5015,13 @@ view.FindSidebar = class extends view.Control {
             const type = node.type.name;
             const identifier = node.identifier;
             if ((name && this._term(name)) || (type && this._term(type)) || (identifier && this._term(identifier))) {
+                if (this._state.typeFilter && this._state.typeFilter !== '') {
+                    if (type !== this._state.typeFilter) {
+                        return;
+                    }
+                }
                 const content = `${name || `[${type}]`}`;
-                this._add(node, content, 'node');
+                this._addNodeToGroup(node, content, type);
             }
         }
         if (this._state.weight) {
@@ -4983,7 +5033,7 @@ view.FindSidebar = class extends view.Control {
                             if (value !== null && value.initializer && this._value(value)) {
                                 let content = null;
                                 if (value.name) {
-                                    content = `${value.name.split('\n').shift()}`; // split custom argument id
+                                    content = `${value.name.split('\n').shift()}`;
                                 } else if (Array.isArray(argument.value) && argument.value.length === 1 && argument.name.indexOf('.') !== -1) {
                                     content = argument.name;
                                 } else if (value.type && value.type.shape && Array.isArray(value.type.shape.dimensions) && value.type.shape.dimensions.length > 0) {
@@ -5005,6 +5055,15 @@ view.FindSidebar = class extends view.Control {
                 }
             }
         }
+    }
+
+    _addNodeToGroup(node, content, typeName) {
+        if (!this._typeGroups.has(typeName)) {
+            this._typeGroups.set(typeName, { count: 0, nodes: [] });
+        }
+        const group = this._typeGroups.get(typeName);
+        group.count++;
+        group.nodes.push({ node, content });
     }
 
     _add(value, content, type) {
@@ -5037,6 +5096,7 @@ view.FindSidebar = class extends view.Control {
     _update() {
         try {
             this._reset();
+            this._collectNodeTypes();
             const inputs = this._signature ? this._signature.inputs : this._target.inputs;
             if (this._state.connection) {
                 for (const input of inputs) {
@@ -5058,8 +5118,109 @@ view.FindSidebar = class extends view.Control {
                     }
                 }
             }
+            this._renderGroups();
+            this._updateTypeFilter();
+            this._checkEmptyState();
         } catch (error) {
             this.error(error, false);
+        }
+    }
+
+    _renderGroups() {
+        const sortedTypes = Array.from(this._typeGroups.keys()).sort();
+        for (const typeName of sortedTypes) {
+            const group = this._typeGroups.get(typeName);
+            const isCollapsed = this._isTypeCollapsed(typeName);
+            const groupElement = this._createGroupHeader(typeName, group.count, isCollapsed);
+            this._content.appendChild(groupElement);
+            if (!isCollapsed) {
+                for (const item of group.nodes) {
+                    this._add(item.node, item.content, 'node');
+                }
+            }
+        }
+    }
+
+    _createGroupHeader(typeName, count, isCollapsed) {
+        const document = this._host.document;
+        const li = document.createElement('li');
+        li.className = 'sidebar-find-group-header';
+        li.setAttribute('data-type', typeName);
+        const expander = document.createElement('span');
+        expander.className = 'sidebar-find-group-expander';
+        expander.textContent = isCollapsed ? '+' : '\u2212';
+        expander.title = isCollapsed ? 'Expand' : 'Collapse';
+        const typeLabel = document.createElement('span');
+        typeLabel.className = 'sidebar-find-group-label';
+        typeLabel.textContent = typeName;
+        const countLabel = document.createElement('span');
+        countLabel.className = 'sidebar-find-group-count';
+        countLabel.textContent = `(${count})`;
+        const actions = document.createElement('span');
+        actions.className = 'sidebar-find-group-actions';
+        li.appendChild(expander);
+        li.appendChild(typeLabel);
+        li.appendChild(countLabel);
+        li.appendChild(actions);
+        expander.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this._toggleTypeCollapse(typeName);
+            this._update();
+        });
+        typeLabel.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this._toggleTypeCollapse(typeName);
+            this._update();
+        });
+        return li;
+    }
+
+    _checkEmptyState() {
+        const hasResults = this._table.size > 0 || this._typeGroups.size > 0;
+        const hasQuery = this._terms.length > 0;
+        const hasTypeFilter = this._state.typeFilter && this._state.typeFilter !== '';
+        if (!hasResults) {
+            const document = this._host.document;
+            const emptyElement = document.createElement('li');
+            emptyElement.className = 'sidebar-find-empty';
+            let message = '';
+            if (hasQuery || hasTypeFilter) {
+                message = 'No results found';
+                if (hasQuery) {
+                    message += ` for "${this._state.query}"`;
+                }
+                if (hasTypeFilter) {
+                    message += ` in [${this._state.typeFilter}]`;
+                }
+            } else {
+                message = 'Start typing to search nodes';
+            }
+            emptyElement.textContent = message;
+            this._content.appendChild(emptyElement);
+        }
+    }
+
+    _updateTypeFilter() {
+        if (this._typeFilterSelect) {
+            const currentValue = this._typeFilterSelect.value;
+            this._typeFilterSelect.innerHTML = '';
+            const defaultOption = this._host.document.createElement('option');
+            defaultOption.value = '';
+            defaultOption.textContent = 'All Types';
+            this._typeFilterSelect.appendChild(defaultOption);
+            const sortedTypes = Array.from(this._nodeTypes.keys()).sort();
+            for (const typeName of sortedTypes) {
+                const typeInfo = this._nodeTypes.get(typeName);
+                const option = this._host.document.createElement('option');
+                option.value = typeName;
+                option.textContent = `${typeName} (${typeInfo.count})`;
+                this._typeFilterSelect.appendChild(option);
+            }
+            if (sortedTypes.includes(currentValue)) {
+                this._typeFilterSelect.value = currentValue;
+            } else if (this._state.typeFilter && sortedTypes.includes(this._state.typeFilter)) {
+                this._typeFilterSelect.value = this._state.typeFilter;
+            }
         }
     }
 
@@ -5070,12 +5231,14 @@ view.FindSidebar = class extends view.Control {
         this._search = this.createElement('div', 'sidebar-find-search');
         this._query = this.createElement('input', 'sidebar-find-query');
         this._search.appendChild(this._query);
+        this._typeFilterSelect = this.createElement('select', 'sidebar-find-type-filter');
+        this._search.appendChild(this._typeFilterSelect);
         this._content = this.createElement('ol', 'sidebar-find-content');
-        this._elements = [this._query, this._content];
+        this._elements = [this._query, this._typeFilterSelect, this._content];
         this._query.setAttribute('id', 'search');
         this._query.setAttribute('type', 'text');
         this._query.setAttribute('spellcheck', 'false');
-        this._query.setAttribute('placeholder', 'Search');
+        this._query.setAttribute('placeholder', 'Search nodes...');
         this._query.addEventListener('input', (e) => {
             this._state.query = e.target.value;
             this.emit('state-changed', this._state);
@@ -5085,6 +5248,11 @@ view.FindSidebar = class extends view.Control {
             if (e.keyCode === 0x08 && !e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey) {
                 e.stopPropagation();
             }
+        });
+        this._typeFilterSelect.addEventListener('change', (e) => {
+            this._state.typeFilter = e.target.value;
+            this.emit('state-changed', this._state);
+            this._update();
         });
         for (const [name, toggle] of Object.entries(this._toggles)) {
             toggle.element = this.createElement('label', 'sidebar-find-toggle');
@@ -5104,6 +5272,22 @@ view.FindSidebar = class extends view.Control {
             toggle.element.insertBefore(toggle.checkbox, toggle.element.firstChild);
             this._search.appendChild(toggle.element);
         }
+        const collapseAllButton = this.createElement('button', 'sidebar-find-action-button');
+        collapseAllButton.textContent = 'Collapse All';
+        collapseAllButton.title = 'Collapse all groups';
+        collapseAllButton.addEventListener('click', () => {
+            this._collapseAll();
+        });
+        const expandAllButton = this.createElement('button', 'sidebar-find-action-button');
+        expandAllButton.textContent = 'Expand All';
+        expandAllButton.title = 'Expand all groups';
+        expandAllButton.addEventListener('click', () => {
+            this._expandAll();
+        });
+        const actionsContainer = this.createElement('div', 'sidebar-find-actions');
+        actionsContainer.appendChild(collapseAllButton);
+        actionsContainer.appendChild(expandAllButton);
+        this._search.appendChild(actionsContainer);
         this._content.addEventListener('click', (e) => {
             if (this._table.has(e.target)) {
                 this.emit('select', this._table.get(e.target));
@@ -5120,6 +5304,19 @@ view.FindSidebar = class extends view.Control {
             }
             this._focus(e.target);
         });
+    }
+
+    _collapseAll() {
+        const sortedTypes = Array.from(this._nodeTypes.keys()).sort();
+        this._state.collapsedTypes = [...sortedTypes];
+        this.emit('state-changed', this._state);
+        this._update();
+    }
+
+    _expandAll() {
+        this._state.collapsedTypes = [];
+        this.emit('state-changed', this._state);
+        this._update();
     }
 
     get element() {
