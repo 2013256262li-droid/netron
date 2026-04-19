@@ -4896,7 +4896,6 @@ view.FindSidebar = class extends view.Control {
         this._edges.clear();
         this._nodeTypes.clear();
         this._typeGroups.clear();
-        this._groupElements = new Map();
         for (const value of Object.values(this._toggles)) {
             delete value.template;
         }
@@ -5245,7 +5244,6 @@ view.FindSidebar = class extends view.Control {
         this._typeFilterSelect = this.createElement('select', 'sidebar-find-type-filter');
         this._search.appendChild(this._typeFilterSelect);
         this._content = this.createElement('ol', 'sidebar-find-content');
-        this._elements = [this._query, this._typeFilterSelect, this._content];
         this._query.setAttribute('id', 'search');
         this._query.setAttribute('type', 'text');
         this._query.setAttribute('spellcheck', 'false');
